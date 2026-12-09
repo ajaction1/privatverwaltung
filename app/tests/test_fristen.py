@@ -8,10 +8,34 @@ HEUTE = date(2026, 12, 9)
 
 
 def V(beginn=date(2025, 1, 1), mind=0, verl=0, wert=0, einheit="monate", zum="",
-      status="aktiv", gekuendigt_zum=None):
+      status="aktiv", gekuendigt_zum=None, ende=None):
     return Vertragsdaten(beginn=beginn, mindestlaufzeit_monate=mind, verlaengerung_monate=verl,
                          frist_wert=wert, frist_einheit=einheit, frist_zum=zum, status=status,
-                         gekuendigt_zum=gekuendigt_zum)
+                         gekuendigt_zum=gekuendigt_zum, vertragsende=ende)
+
+
+class ZumVertragsende(unittest.TestCase):
+    """„Frist endet: zum Vertragsende“ – gekündigt wird genau zum eingetragenen Enddatum."""
+
+    def test_vor_dem_ende(self):
+        f = fristinfo(V(zum="vertragsende", wert=1, ende=date(2027, 3, 15), mind=24), HEUTE)
+        self.assertEqual((f.art, f.laufzeitende, f.kuendigen_bis), ("befristet", date(2027, 3, 15), date(2027, 2, 15)))
+
+    def test_ende_verpasst_verlaengert_sich(self):
+        f = fristinfo(V(zum="vertragsende", wert=3, verl=12, ende=date(2026, 6, 15)), HEUTE)
+        self.assertEqual((f.art, f.laufzeitende, f.kuendigen_bis), ("befristet", date(2027, 6, 15), date(2027, 3, 15)))
+
+    def test_ende_verpasst_ohne_verlaengerung_unbefristet(self):
+        f = fristinfo(V(zum="vertragsende", wert=14, einheit="tage", ende=date(2026, 6, 15)), HEUTE)
+        self.assertEqual((f.art, f.fruehestens_zum), ("unbefristet", date(2026, 12, 23)))
+
+    def test_altes_ende_springt_richtig(self):
+        f = fristinfo(V(zum="vertragsende", wert=1, verl=12, ende=date(2000, 1, 31)), HEUTE)
+        self.assertEqual((f.laufzeitende, f.kuendigen_bis), (date(2027, 1, 31), date(2026, 12, 31)))
+
+    def test_frist_genau_heute(self):
+        f = fristinfo(V(zum="vertragsende", wert=0, ende=HEUTE), HEUTE)
+        self.assertEqual((f.art, f.kuendigen_bis), ("befristet", HEUTE))
 
 
 class Hilfsfunktionen(unittest.TestCase):

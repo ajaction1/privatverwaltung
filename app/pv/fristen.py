@@ -21,6 +21,7 @@ class Vertragsdaten:
     frist_zum: str
     status: str
     gekuendigt_zum: Optional[date]
+    vertragsende: Optional[date] = None  # nur für frist_zum == "vertragsende"
 
 
 @dataclass
@@ -84,11 +85,30 @@ def _unbefristet(v, heute):
     return Fristinfo("unbefristet", None, None, zum)
 
 
+def _ab_vertragsende(v, heute):
+    """Kündigung zum eingetragenen Vertragsende; danach ggf. Verlängerung ab diesem Tag."""
+    k = 0
+    while True:
+        if k == 0:
+            ende = v.vertragsende
+        else:
+            ende = periodenende(v.vertragsende + timedelta(days=1), k * v.verlaengerung_monate)
+        bis = minus_frist(ende, v.frist_wert, v.frist_einheit)
+        if bis >= heute:
+            return Fristinfo("befristet", ende, bis, None)
+        if v.verlaengerung_monate <= 0:
+            return _unbefristet(v, heute)
+        rest_monate = (heute.year - bis.year) * 12 + (heute.month - bis.month)
+        k += max(1, (rest_monate - 1) // v.verlaengerung_monate)
+
+
 def fristinfo(v, heute):
     if v.status == "beendet":
         return Fristinfo("beendet", None, None, None)
     if v.status == "gekuendigt":
         return Fristinfo("gekuendigt", v.gekuendigt_zum, None, None)
+    if v.frist_zum == "vertragsende" and v.vertragsende:
+        return _ab_vertragsende(v, heute)
     if v.mindestlaufzeit_monate <= 0:
         return _unbefristet(v, heute)
     k = 0

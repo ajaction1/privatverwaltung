@@ -88,6 +88,19 @@ class MailTest(ServerTest):
         self.assertEqual(status, 502, body)
         self.assertIn("Umlaute", body["fehler"])
 
+    def test_abgelehnte_anmeldung_klare_meldung(self):
+        def getrennt(self, b, p):
+            raise smtplib.SMTPServerDisconnected("Connection unexpectedly closed")
+        self.einloggen()
+        for ersatz in (None, getrennt):
+            FakeSMTP.fehler = b"5.7.8 Username and Password not accepted" if ersatz is None else None
+            with mock.patch.object(FakeSMTP, "login", ersatz or FakeSMTP.login):
+                status, _, body = self.anfrage("POST", "/api/einstellungen/mail/test", json={})
+            self.assertEqual(status, 502, body)
+            self.assertIn("Anmeldung abgelehnt", body["fehler"])
+            self.assertIn("App-Passwort", body["fehler"])
+        self.assertEqual(FakeSMTP.gesendet, [])
+
     def test_unerwarteter_fehler_setzt_warnung(self):
         self.vertrag(5)
         def kaputt(self, msg):

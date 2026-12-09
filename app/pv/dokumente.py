@@ -110,24 +110,48 @@ def _metadaten(conn, d):
             "notiz": text(d, "notiz"), "vertrag_id": vertrag_id}
 
 
+OHNE_DATEI = "Bitte eine Datei anhängen – nur Abrechnungen lassen sich ohne Datei speichern."
+
+
 def dokument_anlegen(conn, d):
     upload_id = str(d.get("upload_id") or "")
-    quelle = db.pfad("uploads", upload_id)
-    if not ID_MUSTER.match(upload_id) or not os.path.isfile(quelle):
-        raise ApiFehler(400, "Die hochgeladene Datei wurde nicht gefunden. Bitte erneut hochladen.")
+    if not upload_id:
+        # Abrechnung ohne Beleg: nur die Zahlen, keine Datei (datei_id leer)
+        meta = _metadaten(conn, d)
+        ab = _abrechnung_pruefen(conn, d["abrechnung"]) if d.get("abrechnung") else None
+        if not ab:
+            raise ApiFehler(400, OHNE_DATEI)
+        meta.update(datei_id="", datei_name="", mime="", groesse=None, erstellt_am=jetzt_text())
+        cur = conn.execute(f"INSERT INTO dokumente ({', '.join(meta)}) VALUES ({', '.join('?' * len(meta))})",
+                           list(meta.values()))
+        _abrechnung_speichern(conn, cur.lastrowid, ab)
+        return cur.lastrowid
+    quelle, datei = _upload_holen(upload_id)
     meta = _metadaten(conn, d)
     ab = _abrechnung_pruefen(conn, d["abrechnung"]) if d.get("abrechnung") else None
-    with open(quelle + ".meta", encoding="utf-8") as f:
-        mime, datei_name = f.read().split("\n", 1)
-    datei_id = secrets.token_hex(16)
-    meta.update(datei_id=datei_id, datei_name=datei_name, mime=mime, groesse=os.path.getsize(quelle),
-                erstellt_am=jetzt_text())
+    meta.update(datei, erstellt_am=jetzt_text())
     cur = conn.execute(f"INSERT INTO dokumente ({', '.join(meta)}) VALUES ({', '.join('?' * len(meta))})",
                        list(meta.values()))
     _abrechnung_speichern(conn, cur.lastrowid, ab)
-    os.replace(quelle, db.pfad("dateien", datei_id))  # erst nach erfolgreichem INSERT
-    os.remove(quelle + ".meta")
+    _upload_ablegen(quelle, datei["datei_id"])  # erst nach erfolgreichem INSERT
     return cur.lastrowid
+
+
+def _upload_holen(upload_id):
+    """Prüft eine Upload-ID und liefert (Pfad, Dateiangaben für die Tabelle)."""
+    upload_id = str(upload_id or "")
+    quelle = db.pfad("uploads", upload_id)
+    if not ID_MUSTER.match(upload_id) or not os.path.isfile(quelle):
+        raise ApiFehler(400, "Die hochgeladene Datei wurde nicht gefunden. Bitte erneut hochladen.")
+    with open(quelle + ".meta", encoding="utf-8") as f:
+        mime, datei_name = f.read().split("\n", 1)
+    return quelle, {"datei_id": secrets.token_hex(16), "datei_name": datei_name, "mime": mime,
+                    "groesse": os.path.getsize(quelle)}
+
+
+def _upload_ablegen(quelle, datei_id):
+    os.replace(quelle, db.pfad("dateien", datei_id))
+    os.remove(quelle + ".meta")
 
 
 DOKUMENT_SQL = (
@@ -144,6 +168,7 @@ AB_FELDER = ("art_id", "monat", "jahr", "betrag_cent", "brutto_cent", "arbeitgeb
 
 def _dokument_dict(row):
     d = {k: row[k] for k in row.keys() if k not in AB_FELDER}
+    d["hat_datei"] = bool(row["datei_id"])
     if row["art_id"] is None:
         d["abrechnung"] = None
     else:
@@ -222,7 +247,10 @@ def _aendern(a):
     did = int(a.treffer[1])
     d = a.json()
     with db.verbindung() as conn:
-        _holen(conn, did)
+        alt = _holen(conn, did)
+        if not alt["hat_datei"] and "abrechnung" in d and not d["abrechnung"]:
+            raise ApiFehler(400, "Dieser Eintrag hat keine Datei – die Abrechnungsangaben können nicht entfernt werden. "
+                                 "Lösche ihn stattdessen.")
         meta = _metadaten(conn, d)
         conn.execute(f"UPDATE dokumente SET {', '.join(k + '=?' for k in meta)} WHERE id=?",
                      list(meta.values()) + [did])
@@ -231,12 +259,28 @@ def _aendern(a):
         return {"ok": True}
 
 
+@route("POST", r"/api/dokumente/(\d+)/datei")
+def _datei_nachreichen(a):
+    """Hängt an einen Eintrag ohne Datei (z. B. eine Abrechnung) nachträglich eine Datei an."""
+    did = int(a.treffer[1])
+    with db.verbindung() as conn:
+        if _holen(conn, did)["hat_datei"]:
+            raise ApiFehler(409, "Dieser Eintrag hat bereits eine Datei.")
+        quelle, datei = _upload_holen(a.json().get("upload_id"))
+        conn.execute("UPDATE dokumente SET datei_id=?, datei_name=?, mime=?, groesse=? WHERE id=? AND datei_id=''",
+                     (datei["datei_id"], datei["datei_name"], datei["mime"], datei["groesse"], did))
+        _upload_ablegen(quelle, datei["datei_id"])  # wie beim Anlegen: erst nach erfolgreichem UPDATE
+    return {"ok": True}
+
+
 @route("DELETE", r"/api/dokumente/(\d+)")
 def _loeschen(a):
     did = int(a.treffer[1])
     with db.verbindung() as conn:
         dok = _holen(conn, did)
         conn.execute("DELETE FROM dokumente WHERE id=?", (did,))
+    if not dok["hat_datei"]:
+        return {"ok": True}
     try:
         os.remove(db.pfad("dateien", dok["datei_id"]))
     except FileNotFoundError:
@@ -248,6 +292,8 @@ def _loeschen(a):
 def _datei(a):
     with db.verbindung() as conn:
         dok = _holen(conn, int(a.treffer[1]))
+    if not dok["hat_datei"]:
+        raise ApiFehler(404, "Zu diesem Eintrag gibt es keine Datei.")
     try:
         with open(db.pfad("dateien", dok["datei_id"]), "rb") as f:
             inhalt = f.read()

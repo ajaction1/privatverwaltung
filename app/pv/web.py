@@ -15,6 +15,7 @@ from pv import auth
 from pv.auth import ApiFehler
 
 MAX_UPLOAD = 25 * 1024 * 1024
+mimetypes.add_type("font/woff2", ".woff2")  # nicht jedes System kennt den Typ
 STATIC_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "static")
 JSON_CT = "application/json; charset=utf-8"
 

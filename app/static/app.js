@@ -4,6 +4,16 @@
 
 const inhalt = document.getElementById("inhalt");
 const kopf = document.getElementById("kopf");
+
+// Menü zum Auf- und Zuklappen (nur auf schmalen Bildschirmen sichtbar)
+const menueKnopf = document.getElementById("menue-knopf");
+function menueSetzen(offen) {
+  kopf.classList.toggle("menue-offen", offen);
+  menueKnopf.setAttribute("aria-expanded", offen ? "true" : "false");
+}
+menueKnopf.addEventListener("click", () => menueSetzen(!kopf.classList.contains("menue-offen")));
+document.addEventListener("keydown", e => { if (e.key === "Escape") menueSetzen(false); });
+document.addEventListener("click", e => { if (!kopf.contains(e.target)) menueSetzen(false); });
 let kategorien = [];
 let arten = [];
 
@@ -115,6 +125,15 @@ function auswahlListe(optionen, wert, leer) {
   return s;
 }
 
+function aboKategorie() {
+  return kategorien.find(k => /^abo/i.test(k.name)) || null;
+}
+
+function istAbo(v) {
+  const k = aboKategorie();
+  return !!k && Number(v.kategorie_id) === k.id;
+}
+
 function kategorieAuswahl(wert, leer = "– keine –") {
   return auswahlListe(kategorien.map(k => [k.id, k.name]), wert, leer);
 }
@@ -208,24 +227,68 @@ async function seiteVertraege() {
   const filterKat = kategorieAuswahl(seiteVertraege.kat, "Alle Kategorien");
   const filterStatus = auswahlListe(STATUS, seiteVertraege.status, "Alle Status");
   const liste = el("div", {});
+  const reiterLeiste = el("div", { class: "reiter", role: "tablist" });
+  const bereich = el("div", {});
+  const vertragWerkzeuge = el("div", { class: "werkzeuge" }, filterKat, filterStatus,
+    el("a", { class: "knopf", href: "#/vertraege/neu" }, "Neuer Vertrag"),
+    el("a", { class: "knopf zweit", href: "#/vertraege/neu?abo=1" }, "Neues Abo"));
+  let doks = null;
+  let alle = [];
+  const REITER = [["alle", "Alle", () => true], ["vertraege", "Verträge", v => !istAbo(v)], ["abos", "Abos", istAbo]];
+  function reiterKnopf(schluessel, aktiv, titel, unten, anzahl) {
+    return el("button", { type: "button", role: "tab", class: "reiter-knopf" + (schluessel === aktiv ? " aktiv" : ""),
+      "aria-selected": schluessel === aktiv ? "true" : "false",
+      onclick: () => {
+        seiteVertraege.reiter = schluessel;
+        history.replaceState(null, "", schluessel === "dokumente" ? "#/dokumente" : "#/vertraege");
+        sicher(zeichnen);
+      } },
+      el("span", { class: "reiter-titel" }, `${titel} `, anzahl === null ? null : el("span", { class: "reiter-anzahl" }, String(anzahl))),
+      el("span", { class: "reiter-summe" }, unten));
+  }
+  async function zeichnen() {
+    const aktiv = seiteVertraege.reiter || "alle";
+    reiterLeiste.replaceChildren(...REITER.map(([schluessel, titel, passt]) => {
+      const auswahl = alle.filter(passt);
+      const summe = auswahl.filter(v => v.status === "aktiv").reduce((s, v) => s + (v.monat_cent || 0), 0);
+      return reiterKnopf(schluessel, aktiv, titel, `${euro(summe)} /Monat`, auswahl.length);
+    }), reiterKnopf("dokumente", aktiv, "Dokumente", "durchsuchen", null));
+    if (aktiv === "dokumente") {
+      if (!doks) {
+        doks = dokumenteBereich();
+        await doks.laden();
+      }
+      bereich.replaceChildren(doks.werkzeuge, doks.liste);
+      return;
+    }
+    bereich.replaceChildren(vertragWerkzeuge, liste);
+    const vs = alle.filter(REITER.find(r => r[0] === aktiv)[2]);
+    liste.replaceChildren(vs.length ? el("div", { class: "karte" }, el("ul", { class: "liste vertragsliste" }, vs.map(v => el("li", {},
+      el("a", { class: "vertrag", href: `#/vertraege/${v.id}` },
+        el("div", { class: "zeile" },
+          el("span", { class: "vertrag-name" }, v.bezeichnung),
+          el("span", { class: "vertrag-betrag" }, euro(v.monat_cent), el("small", {}, " /Monat"))),
+        [v.anbieter, v.kategorie, v.vertragsende].some(Boolean)
+          ? el("div", { class: "vertrag-info" }, [v.anbieter, v.kategorie,
+            v.vertragsende && `endet am ${datumDe(v.vertragsende)}`].filter(Boolean).join(" · ")) : null,
+        el("div", { class: "vertrag-frist " + (v.frist.art === "befristet" ? fristKlasse(v.frist.tage_bis) : "") },
+          fristText(v)))))))
+      : el("p", { class: "leise" }, aktiv === "abos" && !aboKategorie()
+        ? "Für Abos fehlt die Kategorie „Abos & Mitgliedschaften“ (unter Einstellungen anlegen)."
+        : aktiv === "abos" ? "Noch keine Abos." : "Keine Verträge gefunden."));
+  }
   async function laden() {
     seiteVertraege.kat = filterKat.value;
     seiteVertraege.status = filterStatus.value;
     const q = new URLSearchParams();
     if (filterKat.value) q.set("kategorie", filterKat.value);
     if (filterStatus.value) q.set("status", filterStatus.value);
-    const vs = await api("GET", "/api/vertraege?" + q);
-    liste.replaceChildren(vs.length ? el("div", { class: "karte" }, el("ul", { class: "liste" }, vs.map(v => el("li", {},
-      el("div", { class: "zeile" }, el("a", { href: `#/vertraege/${v.id}` }, el("strong", {}, v.bezeichnung)),
-        el("span", {}, `${euro(v.monat_cent)}/Monat`)),
-      el("div", { class: "leise" }, [v.anbieter, v.kategorie].filter(Boolean).join(" · ")),
-      el("div", { class: v.frist.art === "befristet" ? fristKlasse(v.frist.tage_bis) && "negativ" : "" }, fristText(v))))))
-      : el("p", { class: "leise" }, "Keine Verträge gefunden."));
+    alle = await api("GET", "/api/vertraege?" + q);
+    await zeichnen();
   }
   filterKat.addEventListener("change", () => sicher(laden));
   filterStatus.addEventListener("change", () => sicher(laden));
-  seite("Verträge", el("div", { class: "werkzeuge" }, filterKat, filterStatus,
-    el("a", { class: "knopf", href: "#/vertraege/neu" }, "Neuer Vertrag")), liste);
+  seite("Verträge", reiterLeiste, bereich);
   await laden();
 }
 
@@ -241,6 +304,7 @@ async function seiteVertrag(id) {
       [["Anbieter", v.anbieter], ["Kategorie", v.kategorie], ["Vertragsnummer", v.vertragsnummer],
        ["Betrag", `${euro(v.betrag_cent)} ${rhythmus} (${euro(v.monat_cent)}/Monat)`],
        ["Beginn", datumDe(v.beginn)],
+       ["Vertragsende", v.vertragsende ? datumDe(v.vertragsende) : ""],
        ["Mindestlaufzeit", v.mindestlaufzeit_monate ? `${v.mindestlaufzeit_monate} Monate` : "keine"],
        ["Verlängerung", v.verlaengerung_monate ? `um ${v.verlaengerung_monate} Monate` : "unbefristet"],
        ["Notizen", v.notizen]].filter(z => z[1]).map(([k, w]) => el("tr", {}, el("th", {}, k), el("td", {}, w)))))),
@@ -255,23 +319,25 @@ async function seiteVertrag(id) {
     el("div", { class: "werkzeuge" }, el("a", { class: "knopf zweit", href: `#/dokumente/neu?vertrag=${v.id}` }, "Dokument hinzufügen")));
 }
 
-async function vertragFormular(id) {
+async function vertragFormular(id, abo = false) {
   const v = id ? await api("GET", `/api/vertraege/${id}`) : {
-    rhythmus: "monatlich", status: "aktiv", erinnerung: true, frist_einheit: "monate", frist_zum: "",
-    mindestlaufzeit_monate: 0, verlaengerung_monate: 12, frist_wert: 0, beginn: new Date().toISOString().slice(0, 10) };
+    rhythmus: "monatlich", status: "aktiv", erinnerung: !abo, frist_einheit: "monate", frist_zum: "",
+    mindestlaufzeit_monate: 0, verlaengerung_monate: abo ? 0 : 12, frist_wert: 0,
+    kategorie_id: abo && aboKategorie() ? aboKategorie().id : null, beginn: new Date().toISOString().slice(0, 10) };
   const f = {
-    bezeichnung: el("input", { value: v.bezeichnung || "", required: true, placeholder: "z. B. Handyvertrag" }),
+    bezeichnung: el("input", { value: v.bezeichnung || "", required: true, placeholder: abo ? "z. B. Netflix" : "z. B. Handyvertrag" }),
     anbieter: el("input", { value: v.anbieter || "" }),
     kategorie_id: kategorieAuswahl(v.kategorie_id),
     vertragsnummer: el("input", { value: v.vertragsnummer || "" }),
     betrag: el("input", { value: betragText(v.betrag_cent), inputmode: "decimal", placeholder: "12,99", required: true }),
     rhythmus: auswahlListe(RHYTHMUS, v.rhythmus),
     beginn: el("input", { type: "date", value: v.beginn || "", required: true }),
+    vertragsende: el("input", { type: "date", value: v.vertragsende || "", min: v.beginn || "" }),
     mindestlaufzeit_monate: el("input", { type: "number", min: 0, value: v.mindestlaufzeit_monate }),
     verlaengerung_monate: el("input", { type: "number", min: 1, value: v.verlaengerung_monate || 12 }),
     frist_wert: el("input", { type: "number", min: 0, value: v.frist_wert }),
     frist_einheit: auswahlListe([["tage", "Tage"], ["wochen", "Wochen"], ["monate", "Monate"]], v.frist_einheit || "monate"),
-    frist_zum: auswahlListe([["", "–"], ["monatsende", "zum Monatsende"], ["quartalsende", "zum Quartalsende"]], v.frist_zum || ""),
+    frist_zum: auswahlListe([["", "–"], ["monatsende", "zum Monatsende"], ["quartalsende", "zum Quartalsende"], ["vertragsende", "zum Vertragsende (genaues Datum)"]], v.frist_zum || ""),
     status: auswahlListe(STATUS, v.status),
     gekuendigt_zum: el("input", { type: "date", value: v.gekuendigt_zum || "" }),
     erinnerung: el("input", { type: "checkbox", checked: v.erinnerung }),
@@ -281,11 +347,18 @@ async function vertragFormular(id) {
   const verlUm = el("input", { type: "radio", name, checked: !!v.verlaengerung_monate || !id });
   const verlUnbefristet = el("input", { type: "radio", name, checked: id && !v.verlaengerung_monate });
   const gekFeld = feld("Gekündigt zum", f.gekuendigt_zum);
+  const zumEndeHinweis = el("p", { class: "leise breit" },
+    "Gekündigt wird genau zum eingetragenen Vertragsende – auch mitten im Monat. Die Mindestlaufzeit zählt dann nicht; "
+    + "verpasst du die Frist, verlängert sich der Vertrag ab diesem Tag wie oben angegeben.");
   const sichtbarkeit = () => {
     gekFeld.classList.toggle("versteckt", f.status.value !== "gekuendigt");
+    const zumEnde = f.frist_zum.value === "vertragsende";
+    zumEndeHinweis.classList.toggle("versteckt", !zumEnde);
+    f.vertragsende.required = zumEnde;
     f.verlaengerung_monate.disabled = verlUnbefristet.checked;
   };
-  [f.status, verlUm, verlUnbefristet].forEach(x => x.addEventListener("change", sichtbarkeit));
+  [f.status, verlUm, verlUnbefristet, f.frist_zum].forEach(x => x.addEventListener("change", sichtbarkeit));
+  f.beginn.addEventListener("change", () => { f.vertragsende.min = f.beginn.value; });
   const knopf = el("button", { type: "submit" }, "Speichern");
   const form = el("form", { class: "karte", onsubmit: e => {
     e.preventDefault();
@@ -293,34 +366,44 @@ async function vertragFormular(id) {
       const daten = {
         bezeichnung: f.bezeichnung.value, anbieter: f.anbieter.value, kategorie_id: f.kategorie_id.value || null,
         vertragsnummer: f.vertragsnummer.value, betrag_cent: betragLesen(f.betrag.value, "Betrag"),
-        rhythmus: f.rhythmus.value, beginn: f.beginn.value,
+        rhythmus: f.rhythmus.value, beginn: f.beginn.value, vertragsende: f.vertragsende.value || null,
         mindestlaufzeit_monate: f.mindestlaufzeit_monate.value || 0,
         verlaengerung_monate: verlUnbefristet.checked ? 0 : (f.verlaengerung_monate.value || 0),
         frist_wert: f.frist_wert.value || 0, frist_einheit: f.frist_einheit.value, frist_zum: f.frist_zum.value,
         status: f.status.value, gekuendigt_zum: f.status.value === "gekuendigt" ? f.gekuendigt_zum.value : null,
         erinnerung: f.erinnerung.checked, notizen: f.notizen.value };
       if (id) await api("PUT", `/api/vertraege/${id}`, daten);
+      if (abo) Object.assign(daten, { mindestlaufzeit_monate: 0, verlaengerung_monate: 0, frist_wert: 0,
+        frist_einheit: "monate", frist_zum: "", status: "aktiv", gekuendigt_zum: null, erinnerung: false });
       const neu = id ? { id } : await api("POST", "/api/vertraege", daten);
       melden("Gespeichert.");
       location.hash = `#/vertraege/${neu.id}`;
     }, knopf);
   } },
-    el("div", { class: "felder" },
+    abo ? el("div", { class: "felder" },
+      feld("Name des Abos", f.bezeichnung), feld("Anbieter", f.anbieter),
+      feld("Betrag in €", f.betrag), feld("Zahlungsrhythmus", f.rhythmus),
+      feld("Seit", f.beginn), feld("Endet am (freiwillig)", f.vertragsende), aboKategorie() ? null : feld("Kategorie", f.kategorie_id),
+      feld("Notizen", f.notizen, true),
+      el("p", { class: "leise breit" }, "Abos gelten als jederzeit kündbar. Hat es eine Mindestlaufzeit oder Kündigungsfrist, "
+        + "lege es besser als „Neuer Vertrag“ an – dann erinnert dich die App an die Frist."))
+    : el("div", { class: "felder" },
       feld("Bezeichnung", f.bezeichnung), feld("Anbieter", f.anbieter),
       feld("Kategorie", f.kategorie_id), feld("Vertrags- / Kundennummer", f.vertragsnummer),
       feld("Betrag in €", f.betrag), feld("Zahlungsrhythmus", f.rhythmus),
-      feld("Beginn", f.beginn), feld("Mindestlaufzeit in Monaten (0 = keine)", f.mindestlaufzeit_monate),
+      feld("Beginn", f.beginn), feld("Vertragsende (freiwillig)", f.vertragsende),
+      feld("Mindestlaufzeit in Monaten (0 = keine)", f.mindestlaufzeit_monate),
       el("div", { class: "feld breit" }, el("label", {}, "Nach Ablauf der Mindestlaufzeit"),
         el("label", { class: "auswahl" }, verlUm, "verlängert sich um", f.verlaengerung_monate, "Monate"),
         el("label", { class: "auswahl" }, verlUnbefristet, "unbefristet, jederzeit mit Frist kündbar")),
       el("div", { class: "feld" }, el("label", {}, "Kündigungsfrist"), el("div", { class: "inline" }, f.frist_wert, f.frist_einheit)),
-      feld("Frist endet", f.frist_zum),
+      feld("Frist endet", f.frist_zum), zumEndeHinweis,
       feld("Status", f.status), gekFeld,
       el("div", { class: "feld breit" }, el("label", { class: "auswahl" }, f.erinnerung, "Per Mail an die Kündigungsfrist erinnern (4 Wochen und 1 Woche vorher)")),
       feld("Notizen", f.notizen, true)),
     el("div", { class: "werkzeuge" }, knopf, el("a", { class: "knopf zweit", href: id ? `#/vertraege/${id}` : "#/vertraege" }, "Abbrechen")));
   sichtbarkeit();
-  seite(id ? "Vertrag bearbeiten" : "Neuer Vertrag", form);
+  seite(id ? "Vertrag bearbeiten" : abo ? "Neues Abo" : "Neuer Vertrag", form);
   f.bezeichnung.focus();
 }
 
@@ -331,10 +414,10 @@ function dokumentListe(docs) {
     el("div", { class: "zeile" }, el("a", { href: `#/dokumente/${d.id}` }, d.titel),
       el("span", { class: "leise" }, datumDe(d.datum))),
     el("div", { class: "leise" }, [d.kategorie, d.vertrag, d.abrechnung && `${d.abrechnung.art}: ${euro(d.abrechnung.betrag_cent)}`,
-      d.stichworte].filter(Boolean).join(" · "))))));
+      d.stichworte, d.hat_datei ? "" : "ohne Datei"].filter(Boolean).join(" · "))))));
 }
 
-async function seiteDokumente() {
+function dokumenteBereich() {
   const suche = el("input", { type: "search", placeholder: "Suchen (Titel, Stichwort, Notiz, Anbieter)", value: seiteDokumente.q || "" });
   const kat = kategorieAuswahl(seiteDokumente.kat, "Alle Kategorien");
   const jahrAktuell = new Date().getFullYear();
@@ -352,9 +435,14 @@ async function seiteDokumente() {
   suche.addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => sicher(laden), 250); });
   kat.addEventListener("change", () => sicher(laden));
   jahr.addEventListener("change", () => sicher(laden));
-  seite("Dokumente", el("div", { class: "werkzeuge" }, suche, kat, jahr,
-    el("a", { class: "knopf", href: "#/dokumente/neu" }, "Hochladen")), liste);
-  await laden();
+  return { werkzeuge: el("div", { class: "werkzeuge" }, suche, kat, jahr,
+    el("a", { class: "knopf", href: "#/dokumente/neu" }, "Hochladen")), liste, laden, suche };
+}
+
+// Dokumente sind ein Reiter in „Verträge“
+function seiteDokumente() {
+  seiteVertraege.reiter = "dokumente";
+  return seiteVertraege();
 }
 
 function artFelder(ab, artAuswahl) {
@@ -406,7 +494,9 @@ async function seiteUpload(params) {
   const vertragOpt = await vertragOptionen();
   const datei = el("input", { type: "file", accept: "application/pdf,image/jpeg,image/png", class: "versteckt" });
   const kamera = el("input", { type: "file", accept: "image/jpeg,image/png", capture: "environment", class: "versteckt" });
-  const status = el("p", { class: "leise" }, "Noch keine Datei gewählt (PDF, JPG oder PNG, höchstens 25 MB).");
+  const status = el("p", { class: "leise" }, nurAbrechnung
+    ? "Datei ist freiwillig (PDF, JPG oder PNG, höchstens 25 MB) – ohne Datei werden nur die Angaben gespeichert."
+    : "Noch keine Datei gewählt (PDF, JPG oder PNG, höchstens 25 MB). Bei Abrechnungen ist sie freiwillig.");
   let upload = null;
   const titel = el("input", { required: true });
   const datum = el("input", { type: "date", value: new Date().toISOString().slice(0, 10) });
@@ -442,10 +532,11 @@ async function seiteUpload(params) {
   const form = el("form", { class: "karte", onsubmit: e => {
     e.preventDefault();
     sicher(async () => {
-      if (!upload) throw new Error("Bitte zuerst eine Datei wählen.");
-      const r = await api("POST", "/api/dokumente", { upload_id: upload.upload_id, titel: titel.value,
+      const abrechnung = af.lesen();
+      if (!upload && !abrechnung) throw new Error("Bitte eine Datei wählen – ohne Datei geht das nur bei einer Abrechnung.");
+      const r = await api("POST", "/api/dokumente", { upload_id: upload ? upload.upload_id : null, titel: titel.value,
         datum: datum.value || null, kategorie_id: kat.value || null, vertrag_id: vertrag.value || null,
-        stichworte: stichworte.value, notiz: notiz.value, abrechnung: af.lesen() });
+        stichworte: stichworte.value, notiz: notiz.value, abrechnung });
       melden("Gespeichert.");
       location.hash = vertrag.value ? `#/vertraege/${vertrag.value}` : `#/dokumente/${r.id}`;
     }, knopf);
@@ -475,15 +566,37 @@ async function seiteDokument(id) {
   const af = artFelder(d.abrechnung, artAuswahl);
   const knopf = el("button", { type: "submit" }, "Speichern");
   const url = `/api/dokumente/${d.id}/datei`;
+  // Datei nachreichen (nur bei Einträgen ohne Datei)
+  const nachDatei = el("input", { type: "file", accept: "application/pdf,image/jpeg,image/png", class: "versteckt" });
+  const nachKamera = el("input", { type: "file", accept: "image/jpeg,image/png", capture: "environment", class: "versteckt" });
+  async function nachreichen(input, knopfEl) {
+    const f = input.files[0];
+    input.value = "";
+    if (!f) return;
+    if (f.size > 25 * 1024 * 1024) return melden(`„${f.name}“ ist zu groß (max. 25 MB).`, true);
+    await sicher(async () => {
+      const up = await api("POST", "/api/uploads", f, { "X-Dateiname": encodeURIComponent(f.name) });
+      await api("POST", `/api/dokumente/${d.id}/datei`, { upload_id: up.upload_id });
+      melden("Datei angehängt.");
+      await seiteDokument(d.id);
+    }, knopfEl);
+  }
+  const anhaengen = el("button", { type: "button", onclick: () => nachDatei.click() }, "Datei anhängen");
+  const fotoKnopf = el("button", { type: "button", class: "zweit", onclick: () => nachKamera.click() }, "Foto aufnehmen");
+  nachDatei.addEventListener("change", () => nachreichen(nachDatei, anhaengen));
+  nachKamera.addEventListener("change", () => nachreichen(nachKamera, fotoKnopf));
   seite(d.titel,
     el("div", { class: "werkzeuge" },
-      el("a", { class: "knopf", href: url, target: "_blank", rel: "noopener" }, "Ansehen"),
-      el("a", { class: "knopf zweit", href: url + "?download=1" }, "Herunterladen"),
+      d.hat_datei ? el("a", { class: "knopf", href: url, target: "_blank", rel: "noopener" }, "Ansehen") : null,
+      d.hat_datei ? el("a", { class: "knopf zweit", href: url + "?download=1" }, "Herunterladen") : null,
+      d.hat_datei ? null : anhaengen, d.hat_datei ? null : fotoKnopf, nachDatei, nachKamera,
       el("button", { class: "gefahr", onclick: e => {
         if (!frageLoeschen(`Dokument „${d.titel}“`)) return;
         sicher(async () => { await api("DELETE", `/api/dokumente/${d.id}`); melden("Gelöscht."); location.hash = "#/dokumente"; }, e.target);
       } }, "Löschen")),
-    el("p", { class: "leise" }, `${d.datei_name} · ${Math.round((d.groesse || 0) / 1024)} KB · hochgeladen ${zeitDe(d.erstellt_am)}`),
+    el("p", { class: "leise" }, d.hat_datei
+      ? `${d.datei_name} · ${Math.round((d.groesse || 0) / 1024)} KB · hochgeladen ${zeitDe(d.erstellt_am)}`
+      : `Ohne Datei gespeichert · angelegt ${zeitDe(d.erstellt_am)}`),
     el("form", { class: "karte", onsubmit: e => {
       e.preventDefault();
       sicher(async () => {
@@ -683,12 +796,17 @@ async function anzeigen() {
   const [pfad, query] = (location.hash.slice(1) || "/start").split("?");
   const teile = pfad.split("/").filter(Boolean);
   const params = new URLSearchParams(query || "");
-  const aktiv = params.get("abrechnung") === "1" ? "abrechnungen" : teile[0] || "start";
+  const aktiv = params.get("abrechnung") === "1" ? "abrechnungen" : teile[0] === "dokumente" ? "vertraege" : teile[0] || "start";
   document.querySelectorAll("#navi a").forEach(a => a.classList.toggle("aktiv", a.dataset.seite === aktiv));
+  menueSetzen(false);
   await sicher(async () => {
     if (teile[0] === "vertraege" && teile[1] && teile[2] === "bearbeiten") return vertragFormular(teile[1]);
+    if (teile[0] === "vertraege" && teile[1] === "neu") return vertragFormular(null, params.get("abo") === "1");
     if (teile[0] === "vertraege" && teile[1]) return seiteVertrag(teile[1]);
-    if (teile[0] === "vertraege") return seiteVertraege();
+    if (teile[0] === "vertraege") {
+      if (seiteVertraege.reiter === "dokumente") seiteVertraege.reiter = "alle";
+      return seiteVertraege();
+    }
     if (teile[0] === "dokumente" && teile[1] === "neu") return seiteUpload(params);
     if (teile[0] === "dokumente" && teile[1]) return seiteDokument(teile[1]);
     if (teile[0] === "dokumente") return seiteDokumente();

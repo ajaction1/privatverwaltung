@@ -53,6 +53,30 @@ class VertraegeTest(ServerTest):
         self.assertEqual(self.anfrage("DELETE", f"/api/vertraege/{vid}")[0], 200)
         self.assertEqual(self.anfrage("GET", f"/api/vertraege/{vid}")[0], 404)
 
+    def test_vertragsende_freiwillig(self):
+        ohne = self.neu()
+        self.assertIsNone(self.anfrage("GET", f"/api/vertraege/{ohne}")[2]["vertragsende"])
+        mit = self.neu(vertragsende="2027-03-31")
+        self.assertEqual(self.anfrage("GET", f"/api/vertraege/{mit}")[2]["vertragsende"], "2027-03-31")
+        self.assertEqual(self.anfrage("GET", "/api/vertraege")[2][1]["vertragsende"], "2027-03-31")
+        status, _, _ = self.anfrage("PUT", f"/api/vertraege/{mit}", json=vertrag(vertragsende=""))
+        self.assertEqual(status, 200)
+        self.assertIsNone(self.anfrage("GET", f"/api/vertraege/{mit}")[2]["vertragsende"])
+
+    def test_vertragsende_pruefung_400(self):
+        for wert in ("2025-03-31", "31.03.2027", "2300-01-01"):
+            status, _, body = self.anfrage("POST", "/api/vertraege", json=vertrag(vertragsende=wert))
+            self.assertEqual(status, 400, wert)
+            self.assertIn("Vertragsende", body["fehler"])
+
+    def test_frist_zum_vertragsende(self):
+        status, _, body = self.anfrage("POST", "/api/vertraege", json=vertrag(frist_zum="vertragsende"))
+        self.assertEqual(status, 400)
+        self.assertIn("Vertragsende", body["fehler"])
+        vid = self.neu(frist_zum="vertragsende", vertragsende="2027-03-15", frist_wert=1)
+        f = self.anfrage("GET", f"/api/vertraege/{vid}")[2]["frist"]
+        self.assertEqual((f["laufzeitende"], f["kuendigen_bis"]), ("2027-03-15", "2027-02-15"))
+
     def test_monat_cent_jaehrlich(self):
         self.neu(betrag_cent=9999, rhythmus="jaehrlich")
         self.assertEqual(self.anfrage("GET", "/api/vertraege")[2][0]["monat_cent"], 833)

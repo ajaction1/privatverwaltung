@@ -79,6 +79,18 @@ class WebTest(ServerTest):
                                        header={"Content-Type": "application/json"})
         self.assertEqual(status, 400)
 
+    def test_schrift_als_woff2(self):
+        import http.client
+        for name in ("dm-sans.woff2", "montserrat.woff2"):
+            c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+            c.request("GET", "/schriften/" + name)
+            r = c.getresponse()
+            daten = r.read()
+            c.close()
+            self.assertEqual(r.status, 200, name)
+            self.assertEqual(r.getheader("Content-Type"), "font/woff2", name)
+            self.assertEqual(daten[:4], b"wOF2", name)
+
     def test_zu_grosser_body_mit_daten_413(self):
         self.einloggen()
         import http.client

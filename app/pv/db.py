@@ -1,5 +1,6 @@
 """SQLite-Datenbank: Schema, Startdaten, Einstellungen."""
 import os
+import re
 import sqlite3
 from contextlib import contextmanager
 
@@ -24,9 +25,10 @@ CREATE TABLE IF NOT EXISTS vertraege (
     verlaengerung_monate INT NOT NULL DEFAULT 0,
     frist_wert INT NOT NULL DEFAULT 0,
     frist_einheit TEXT CHECK(frist_einheit IN ('tage','wochen','monate')),
-    frist_zum TEXT NOT NULL DEFAULT '' CHECK(frist_zum IN ('','monatsende','quartalsende')),
+    frist_zum TEXT NOT NULL DEFAULT '' CHECK(frist_zum IN ('','monatsende','quartalsende','vertragsende')),
     status TEXT NOT NULL DEFAULT 'aktiv' CHECK(status IN ('aktiv','gekuendigt','beendet')),
-    gekuendigt_zum TEXT, erinnerung INT NOT NULL DEFAULT 1, notizen TEXT,
+    gekuendigt_zum TEXT, vertragsende TEXT,
+    erinnerung INT NOT NULL DEFAULT 1, notizen TEXT,
     erstellt_am TEXT, geaendert_am TEXT
 );
 CREATE TABLE IF NOT EXISTS dokumente (
@@ -74,6 +76,8 @@ def init(daten_dir):
     try:
         conn.execute("PRAGMA journal_mode=WAL")
         conn.executescript(SCHEMA)
+        _nachruesten(conn)
+        _vertraege_neu_bauen(conn)
         if conn.execute("SELECT COUNT(*) FROM kategorien").fetchone()[0] == 0:
             conn.executemany("INSERT INTO kategorien (name, sortierung) VALUES (?, ?)",
                              [(n, i) for i, n in enumerate(START_KATEGORIEN, 1)])
@@ -85,6 +89,46 @@ def init(daten_dir):
         conn.commit()
     finally:
         conn.close()
+
+
+# Spalten, die nach der ersten Version dazugekommen sind: (Tabelle, Spalte, Typ)
+NACHTRAEGE = [("vertraege", "vertragsende", "TEXT")]
+
+
+def _nachruesten(conn):
+    """Ergänzt in einer älteren Datenbank fehlende Spalten, ohne Daten zu verändern."""
+    for tabelle, spalte, typ in NACHTRAEGE:
+        vorhanden = {r[1] for r in conn.execute(f"PRAGMA table_info({tabelle})")}
+        if spalte not in vorhanden:
+            conn.execute(f"ALTER TABLE {tabelle} ADD COLUMN {spalte} {typ}")
+
+
+def _vertraege_neu_bauen(conn):
+    """Ältere Datenbanken: Tabelle „vertraege“ mit erweiterter Prüfregel für frist_zum neu anlegen.
+
+    SQLite kann eine CHECK-Regel nicht nachträglich ändern; daher wird die Tabelle nach dem
+    offiziellen Verfahren kopiert, ersetzt und umbenannt – in einer einzigen Transaktion.
+    """
+    alt_sql = conn.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='vertraege'").fetchone()[0]
+    if "'vertragsende'" in alt_sql:
+        return
+    neu_sql = re.search(r"CREATE TABLE IF NOT EXISTS vertraege \(.*?\n\);", SCHEMA, re.S).group(0)
+    neu_sql = neu_sql.replace("CREATE TABLE IF NOT EXISTS vertraege", "CREATE TABLE vertraege_neu")
+    spalten = ", ".join(r[1] for r in conn.execute("PRAGMA table_info(vertraege)"))
+    conn.commit()
+    conn.execute("PRAGMA foreign_keys=OFF")
+    try:
+        conn.execute("BEGIN")
+        conn.execute(neu_sql)
+        conn.execute(f"INSERT INTO vertraege_neu ({spalten}) SELECT {spalten} FROM vertraege")
+        conn.execute("DROP TABLE vertraege")
+        conn.execute("ALTER TABLE vertraege_neu RENAME TO vertraege")
+        if conn.execute("PRAGMA foreign_key_check").fetchall():
+            raise RuntimeError("Fremdschlüssel nach Umbau der Vertragstabelle fehlerhaft.")
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
 
 
 @contextmanager

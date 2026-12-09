@@ -172,6 +172,79 @@ class DokumenteTest(ServerTest):
         self.assertEqual(sorted(titel("?nur_abrechnungen=1")), ["Gehalt", "NK"])
         self.assertEqual(titel("?art=1"), ["Gehalt"])
 
+    def ohne_datei(self, **k):
+        d = {"titel": "Gehalt Dezember", "kategorie_id": 9, "datum": "2026-12-01",
+             "abrechnung": {"art_id": 1, "monat": "2026-12", "betrag_cent": 248000}}
+        d.update(k)
+        status, _, body = self.anfrage("POST", "/api/dokumente", json=d)
+        return status, body
+
+    def test_abrechnung_ohne_datei(self):
+        status, body = self.ohne_datei()
+        self.assertEqual(status, 200, body)
+        did = body["id"]
+        dok = self.anfrage("GET", f"/api/dokumente/{did}")[2]
+        self.assertFalse(dok["hat_datei"])
+        self.assertEqual(dok["abrechnung"]["betrag_cent"], 248000)
+        self.assertEqual(self.anfrage("GET", "/api/dokumente?nur_abrechnungen=1")[2][0]["titel"], "Gehalt Dezember")
+        status, _, fehler = self.anfrage("GET", f"/api/dokumente/{did}/datei")
+        self.assertEqual(status, 404)
+        self.assertIn("keine Datei", fehler["fehler"])
+        self.assertEqual(self.dateien("dateien"), [])
+        self.assertEqual(self.anfrage("DELETE", f"/api/dokumente/{did}")[0], 200)
+        self.assertEqual(self.anfrage("GET", f"/api/dokumente/{did}")[0], 404)
+
+    def test_mit_datei_hat_datei(self):
+        _, body = self.dokument()
+        self.assertTrue(self.anfrage("GET", f"/api/dokumente/{body['id']}")[2]["hat_datei"])
+
+    def test_ohne_datei_und_ohne_abrechnung_400(self):
+        status, body = self.ohne_datei(abrechnung=None)
+        self.assertEqual(status, 400)
+        self.assertIn("Datei", body["fehler"])
+
+    def test_ohne_datei_abrechnung_nicht_entfernbar(self):
+        _, body = self.ohne_datei()
+        status, _, fehler = self.anfrage("PUT", f"/api/dokumente/{body['id']}", json={"titel": "x", "abrechnung": None})
+        self.assertEqual(status, 400)
+        self.assertIn("Datei", fehler["fehler"])
+
+    def test_falsche_upload_id_mit_abrechnung_400(self):
+        self.assertEqual(self.ohne_datei(upload_id="../privat.db")[0], 400)
+
+    def test_datei_nachreichen(self):
+        _, body = self.ohne_datei()
+        did = body["id"]
+        _, _, up = self.hochladen(name="gehalt-dezember.pdf")
+        status, _, antwort = self.anfrage("POST", f"/api/dokumente/{did}/datei", json={"upload_id": up["upload_id"]})
+        self.assertEqual(status, 200, antwort)
+        dok = self.anfrage("GET", f"/api/dokumente/{did}")[2]
+        self.assertEqual((dok["hat_datei"], dok["datei_name"], dok["mime"]), (True, "gehalt-dezember.pdf", "application/pdf"))
+        self.assertEqual(dok["abrechnung"]["betrag_cent"], 248000)
+        status, _, inhalt = self.anfrage("GET", f"/api/dokumente/{did}/datei")
+        self.assertEqual((status, inhalt), (200, PDF))
+        self.assertEqual(self.dateien("uploads"), [])
+        self.assertEqual(len(self.dateien("dateien")), 1)
+
+    def test_datei_nachreichen_nur_ohne_datei_409(self):
+        _, body = self.dokument()
+        _, _, up = self.hochladen()
+        status, _, fehler = self.anfrage("POST", f"/api/dokumente/{body['id']}/datei", json={"upload_id": up["upload_id"]})
+        self.assertEqual(status, 409)
+        self.assertIn("bereits", fehler["fehler"])
+        self.assertEqual(len(self.dateien("dateien")), 1)
+
+    def test_datei_nachreichen_falsche_upload_id_400(self):
+        _, body = self.ohne_datei()
+        for uid in ("../privat.db", "0" * 32, ""):
+            status, _, _ = self.anfrage("POST", f"/api/dokumente/{body['id']}/datei", json={"upload_id": uid})
+            self.assertEqual(status, 400, uid)
+        self.assertFalse(self.anfrage("GET", f"/api/dokumente/{body['id']}")[2]["hat_datei"])
+
+    def test_datei_nachreichen_unbekanntes_dokument_404(self):
+        _, _, up = self.hochladen()
+        self.assertEqual(self.anfrage("POST", "/api/dokumente/999/datei", json={"upload_id": up["upload_id"]})[0], 404)
+
     def test_datei_download_header(self):
         _, body = self.dokument()
         status, r, inhalt = self.anfrage("GET", f"/api/dokumente/{body['id']}/datei")

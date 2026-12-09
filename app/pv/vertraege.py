@@ -8,11 +8,11 @@ from pv.web import route
 
 RHYTHMEN = tuple(fristen.RHYTHMUS_PRO_JAHR)
 EINHEITEN = ("tage", "wochen", "monate")
-ZUM = ("", "monatsende", "quartalsende")
+ZUM = ("", "monatsende", "quartalsende", "vertragsende")
 STATUS = ("aktiv", "gekuendigt", "beendet")
 FELDER = ["bezeichnung", "anbieter", "kategorie_id", "vertragsnummer", "betrag_cent", "rhythmus",
           "beginn", "mindestlaufzeit_monate", "verlaengerung_monate", "frist_wert", "frist_einheit",
-          "frist_zum", "status", "gekuendigt_zum", "erinnerung", "notizen"]
+          "frist_zum", "status", "gekuendigt_zum", "vertragsende", "erinnerung", "notizen"]
 
 
 # --- Prüfhilfen (auch von anderen Modulen genutzt)
@@ -94,6 +94,7 @@ def vertrag_pruefen(conn, d):
         "frist_zum": auswahl(d, "frist_zum", ZUM, "Frist zum", ""),
         "status": auswahl(d, "status", STATUS, "Status", "aktiv"),
         "gekuendigt_zum": datum(d, "gekuendigt_zum", "gekündigt zum"),
+        "vertragsende": datum(d, "vertragsende", "Vertragsende"),
         "erinnerung": 0 if d.get("erinnerung") is False or d.get("erinnerung") == 0 else 1,
         "notizen": text(d, "notizen"),
     }
@@ -103,6 +104,10 @@ def vertrag_pruefen(conn, d):
         raise ApiFehler(400, "Bitte die Einheit der Kündigungsfrist angeben (Tage, Wochen, Monate).")
     if v["frist_einheit"] is None:
         v["frist_einheit"] = "monate"
+    if v["vertragsende"] and v["vertragsende"] < v["beginn"]:
+        raise ApiFehler(400, "„Vertragsende“ darf nicht vor dem Beginn liegen.")
+    if v["frist_zum"] == "vertragsende" and not v["vertragsende"]:
+        raise ApiFehler(400, "Für „Frist endet zum Vertragsende“ bitte ein Vertragsende eintragen.")
     if v["status"] == "gekuendigt" and not v["gekuendigt_zum"]:
         raise ApiFehler(400, "Bitte angeben, zu welchem Datum gekündigt wurde.")
     return v
@@ -115,7 +120,8 @@ def _vertragsdaten(row):
         verlaengerung_monate=row["verlaengerung_monate"],
         frist_wert=row["frist_wert"], frist_einheit=row["frist_einheit"] or "monate",
         frist_zum=row["frist_zum"] or "", status=row["status"],
-        gekuendigt_zum=date.fromisoformat(row["gekuendigt_zum"]) if row["gekuendigt_zum"] else None)
+        gekuendigt_zum=date.fromisoformat(row["gekuendigt_zum"]) if row["gekuendigt_zum"] else None,
+        vertragsende=date.fromisoformat(row["vertragsende"]) if row["vertragsende"] else None)
 
 
 def _iso(d):

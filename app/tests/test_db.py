@@ -54,6 +54,49 @@ class DbTest(DatenTest):
         with db.verbindung() as conn:
             self.assertIsNone(db.einstellung(conn, "y"))
 
+    def test_alte_datenbank_bekommt_vertragsende(self):
+        import shutil
+        import sqlite3
+        import tempfile
+        alt_dir = tempfile.mkdtemp(prefix="pv-alt-")
+        self.addCleanup(shutil.rmtree, alt_dir, True)
+        conn = sqlite3.connect(os.path.join(alt_dir, "privat.db"))
+        conn.executescript(db.SCHEMA.replace("    gekuendigt_zum TEXT, vertragsende TEXT,", "    gekuendigt_zum TEXT,"))
+        conn.execute("INSERT INTO vertraege (bezeichnung, betrag_cent, beginn) VALUES ('Alt', 100, '2024-01-01')")
+        conn.commit()
+        conn.close()
+        db.init(alt_dir)
+        db.init(alt_dir)  # zweimal: darf nicht scheitern
+        with db.verbindung() as conn:
+            row = conn.execute("SELECT bezeichnung, vertragsende FROM vertraege").fetchone()
+        self.assertEqual(tuple(row), ("Alt", None))
+        db.init(self.daten_dir)
+
+    def test_alte_datenbank_erlaubt_frist_zum_vertragsende(self):
+        import shutil
+        import sqlite3
+        import tempfile
+        alt_dir = tempfile.mkdtemp(prefix="pv-alt-")
+        self.addCleanup(shutil.rmtree, alt_dir, True)
+        alt_schema = db.SCHEMA.replace("    gekuendigt_zum TEXT, vertragsende TEXT,", "    gekuendigt_zum TEXT,")             .replace(",'vertragsende'))", "))")
+        self.assertNotIn("'vertragsende'", alt_schema)
+        conn = sqlite3.connect(os.path.join(alt_dir, "privat.db"))
+        conn.executescript(alt_schema)
+        conn.execute("INSERT INTO vertraege (bezeichnung, betrag_cent, beginn) VALUES ('Alt', 100, '2024-01-01')")
+        conn.execute("INSERT INTO dokumente (titel, datei_id, datei_name, mime, vertrag_id) "
+                     "VALUES ('Brief', 'x', 'b.pdf', 'application/pdf', 1)")
+        conn.commit()
+        conn.close()
+        db.init(alt_dir)
+        db.init(alt_dir)
+        with db.verbindung() as conn:
+            conn.execute("UPDATE vertraege SET frist_zum='vertragsende', vertragsende='2027-01-01'")
+            self.assertEqual(conn.execute("SELECT bezeichnung, frist_zum FROM vertraege").fetchone()[:], ("Alt", "vertragsende"))
+            conn.execute("DELETE FROM vertraege")  # Fremdschlüssel greift weiterhin
+            self.assertIsNone(conn.execute("SELECT vertrag_id FROM dokumente").fetchone()[0])
+            self.assertEqual(conn.execute("PRAGMA foreign_key_check").fetchall(), [])
+        db.init(self.daten_dir)
+
     def test_fremdschluessel_aktiv(self):
         with db.verbindung() as conn:
             conn.execute("INSERT INTO dokumente (titel, datei_id, datei_name, mime) "

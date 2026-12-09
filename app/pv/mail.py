@@ -70,7 +70,13 @@ def mail_senden(betreff, inhalt):
             if port != 465:
                 s.starttls(context=kontext)
             if e["benutzer"]:
-                s.login(e["benutzer"], e["passwort"] or "")
+                try:
+                    s.login(e["benutzer"], e["passwort"] or "")
+                except (smtplib.SMTPAuthenticationError, smtplib.SMTPServerDisconnected) as fehler:
+                    # Gmail trennt bei falschen Zugangsdaten oft einfach die Verbindung
+                    raise ApiFehler(502, "Mail konnte nicht verschickt werden: Der Mailserver hat die Anmeldung abgelehnt. "
+                                         "Bitte Benutzer und Passwort prüfen – bei Gmail ist ein App-Passwort nötig, "
+                                         f"nicht das normale Google-Passwort. (Server: {fehler})")
             s.send_message(msg)
     except UnicodeError:
         raise ApiFehler(502, "Mail konnte nicht verschickt werden: Benutzer oder Passwort enthalten Umlaute oder "

@@ -11,5 +11,11 @@ mountpoint -q /srv/privat || mount /srv/privat
 systemctl reset-failed privatverwaltung 2>/dev/null || true
 systemctl start privatverwaltung
 systemctl start privat-sicherung.timer 2>/dev/null || true
+# Sicherung nachholen, wenn sie wegen der gesperrten Platte ausgefallen ist (letzte älter als 20 Stunden)
+STATUS=/srv/privat/daten/status/sicherung.json
+if [ -f /etc/systemd/system/privat-sicherung.service ] &&    { [ ! -f "$STATUS" ] || [ -n "$(find "$STATUS" -mmin +1200)" ]; }; then
+  systemctl start --no-block privat-sicherung.service
+  echo "Die letzte Sicherung ist älter als 20 Stunden – sie wird jetzt im Hintergrund nachgeholt."
+fi
 sleep 2
 echo "Private Verwaltung entsperrt. App: $(systemctl is-active privatverwaltung)"

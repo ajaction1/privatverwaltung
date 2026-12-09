@@ -72,7 +72,10 @@ def mail_senden(betreff, inhalt):
             if e["benutzer"]:
                 s.login(e["benutzer"], e["passwort"] or "")
             s.send_message(msg)
-    except (smtplib.SMTPException, OSError) as fehler:
+    except UnicodeError:
+        raise ApiFehler(502, "Mail konnte nicht verschickt werden: Benutzer oder Passwort enthalten Umlaute oder "
+                             "Sonderzeichen, die der Mailserver bei der Anmeldung nicht annimmt.")
+    except (smtplib.SMTPException, OSError, ValueError) as fehler:
         raise ApiFehler(502, f"Mail konnte nicht verschickt werden: {fehler}")
 
 
@@ -111,11 +114,12 @@ def erinnerungen_pruefen(heute):
             continue
         try:
             mail_senden(f"Kündigungsfrist: {v['bezeichnung']} bis {datum_de(bis)}", _erinnerungstext(v))
-        except ApiFehler as fehler:
+        except Exception as fehler:  # jeder Fehler muss als Warnung auf der Startseite landen
+            text = fehler.text if isinstance(fehler, ApiFehler) else f"Mail konnte nicht verschickt werden: {fehler}"
             with db.verbindung() as conn:
-                db.setze_einstellung(conn, "mail_letzter_fehler", fehler.text)
+                db.setze_einstellung(conn, "mail_letzter_fehler", text)
                 db.setze_einstellung(conn, "mail_letzter_fehler_am", _jetzt_iso())
-            print("Erinnerung fehlgeschlagen:", fehler.text, flush=True)
+            print("Erinnerung fehlgeschlagen:", text, flush=True)
             break
         with db.verbindung() as conn:
             for s in ((28, 7) if stufe == 7 else (28,)):

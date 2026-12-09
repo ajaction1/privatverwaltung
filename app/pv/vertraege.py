@@ -24,7 +24,7 @@ def text(d, feld, pflicht=False, name=None):
     return wert
 
 
-def ganzzahl(d, feld, name=None, minimum=None, standard=None, pflicht=False):
+def ganzzahl(d, feld, name=None, minimum=None, standard=None, pflicht=False, maximum=None):
     wert = d.get(feld)
     if wert is None or wert == "":
         if pflicht:
@@ -38,6 +38,8 @@ def ganzzahl(d, feld, name=None, minimum=None, standard=None, pflicht=False):
         raise ApiFehler(400, f"„{name or feld}“ muss eine ganze Zahl sein.")
     if minimum is not None and wert < minimum:
         raise ApiFehler(400, f"„{name or feld}“ darf nicht kleiner als {minimum} sein.")
+    if maximum is not None and wert > maximum:
+        raise ApiFehler(400, f"„{name or feld}“ darf nicht größer als {maximum} sein.")
     return wert
 
 
@@ -48,9 +50,12 @@ def datum(d, feld, name=None, pflicht=False):
             raise ApiFehler(400, f"Bitte „{name or feld}“ angeben.")
         return None
     try:
-        return date.fromisoformat(wert).isoformat()
+        tag = date.fromisoformat(wert)
     except ValueError:
         raise ApiFehler(400, f"„{name or feld}“ ist kein gültiges Datum (JJJJ-MM-TT).")
+    if not 1900 <= tag.year <= 2200:
+        raise ApiFehler(400, f"„{name or feld}“: Jahr muss zwischen 1900 und 2200 liegen.")
+    return tag.isoformat()
 
 
 def auswahl(d, feld, erlaubt, name=None, standard=None):
@@ -82,9 +87,9 @@ def vertrag_pruefen(conn, d):
         "betrag_cent": ganzzahl(d, "betrag_cent", "Betrag", minimum=0, pflicht=True),
         "rhythmus": auswahl(d, "rhythmus", RHYTHMEN, "Zahlungsrhythmus"),
         "beginn": datum(d, "beginn", "Beginn", pflicht=True),
-        "mindestlaufzeit_monate": ganzzahl(d, "mindestlaufzeit_monate", "Mindestlaufzeit", 0, 0),
-        "verlaengerung_monate": ganzzahl(d, "verlaengerung_monate", "Verlängerung", 0, 0),
-        "frist_wert": ganzzahl(d, "frist_wert", "Kündigungsfrist", 0, 0),
+        "mindestlaufzeit_monate": ganzzahl(d, "mindestlaufzeit_monate", "Mindestlaufzeit", 0, 0, maximum=600),
+        "verlaengerung_monate": ganzzahl(d, "verlaengerung_monate", "Verlängerung", 0, 0, maximum=120),
+        "frist_wert": ganzzahl(d, "frist_wert", "Kündigungsfrist", 0, 0, maximum=3650),
         "frist_einheit": d.get("frist_einheit") or None,
         "frist_zum": auswahl(d, "frist_zum", ZUM, "Frist zum", ""),
         "status": auswahl(d, "status", STATUS, "Status", "aktiv"),

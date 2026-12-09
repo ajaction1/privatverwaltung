@@ -90,3 +90,31 @@ class Fristinfo(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SprungRegression(unittest.TestCase):
+    def test_alter_monatsvertrag_letzte_tage_vor_frist(self):
+        v = V(beginn=date(2016, 11, 17), mind=3, verl=1, wert=4, einheit="wochen", zum="monatsende")
+        f = fristinfo(v, date(2026, 12, 1))
+        self.assertEqual((f.laufzeitende, f.kuendigen_bis), (date(2026, 12, 31), date(2026, 12, 3)))
+
+    def test_sprung_gleich_schrittweiser_suche(self):
+        import random
+        from pv.fristen import aufrunden, minus_frist, periodenende
+        rnd = random.Random(4711)
+        for _ in range(20000):
+            v = V(beginn=date(rnd.randint(2005, 2026), rnd.randint(1, 12), rnd.randint(1, 28)),
+                  mind=rnd.choice([1, 3, 12, 24]), verl=rnd.choice([1, 3, 12]),
+                  wert=rnd.choice([1, 2, 4, 14, 30, 3]), einheit=rnd.choice(["tage", "wochen", "monate"]),
+                  zum=rnd.choice(["", "monatsende", "quartalsende"]))
+            heute = date(2026, rnd.randint(1, 12), rnd.randint(1, 28))
+            k = 0
+            while True:
+                ende = aufrunden(periodenende(v.beginn, v.mindestlaufzeit_monate + k * v.verlaengerung_monate),
+                                 v.frist_zum)
+                bis = minus_frist(ende, v.frist_wert, v.frist_einheit)
+                if bis >= heute:
+                    break
+                k += 1
+            f = fristinfo(v, heute)
+            self.assertEqual((f.laufzeitende, f.kuendigen_bis), (ende, bis), (v, heute))

@@ -81,7 +81,9 @@ async function api(methode, pfad, daten, extraHeader) {
     opt.body = JSON.stringify(daten);
     opt.headers["Content-Type"] = "application/json";
   }
-  const r = await fetch(pfad, opt);
+  let r;
+  try { r = await fetch(pfad, opt); }
+  catch (_) { throw new Error("Keine Verbindung zur App – ist das Heimnetz bzw. VPN aktiv?"); }
   let body = null;
   try { body = await r.json(); } catch (_) { /* keine JSON-Antwort */ }
   if (r.status === 401 && !pfad.startsWith("/api/auth/")) {
@@ -419,6 +421,12 @@ async function seiteUpload(params) {
     const f = input.files[0];
     if (!f) return;
     upload = null;
+    input.value = "";
+    if (f.size > 25 * 1024 * 1024) {
+      melden(`„${f.name}“ ist zu groß (max. 25 MB).`, true);
+      status.textContent = "Datei zu groß – bitte eine kleinere Datei wählen.";
+      return;
+    }
     status.textContent = `Lade „${f.name}“ hoch …`;
     await sicher(async () => {
       upload = await api("POST", "/api/uploads", f, { "X-Dateiname": encodeURIComponent(f.name) });

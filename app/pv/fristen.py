@@ -102,7 +102,8 @@ def fristinfo(v, heute):
             return _unbefristet(v, heute)
         # direkt zur passenden Periode springen statt jahrzehntelang zu zählen
         rest_monate = (heute.year - bis.year) * 12 + (heute.month - bis.month)
-        k += max(1, rest_monate // v.verlaengerung_monate)
+        # vorsichtig springen (einen Monat weniger), damit keine Periode übersprungen wird
+        k += max(1, (rest_monate - 1) // v.verlaengerung_monate)
 
 
 def heute():

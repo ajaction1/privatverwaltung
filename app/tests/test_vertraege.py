@@ -66,6 +66,12 @@ class VertraegeTest(ServerTest):
             self.assertEqual(status, 400, (feld, wert, body))
             self.assertIn("fehler", body)
 
+    def test_unsinnige_zahlen_400(self):
+        for feld, wert in (("mindestlaufzeit_monate", 200000), ("verlaengerung_monate", 5000),
+                           ("frist_wert", 10 ** 7), ("beginn", "0001-01-01"), ("beginn", "9999-12-31")):
+            status, _, body = self.anfrage("POST", "/api/vertraege", json=vertrag(**{feld: wert}))
+            self.assertEqual(status, 400, (feld, wert, body))
+
     def test_frist_ohne_einheit_400(self):
         status, _, _ = self.anfrage("POST", "/api/vertraege", json=vertrag(frist_einheit=None))
         self.assertEqual(status, 400)

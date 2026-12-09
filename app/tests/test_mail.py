@@ -77,6 +77,26 @@ class MailTest(ServerTest):
     def lauf(self, heute=date(2026, 12, 9)):
         return mail.erinnerungen_pruefen(heute)
 
+    def test_umlaut_passwort_klare_meldung(self):
+        def login(self, b, p):
+            p.encode("ascii")
+        with db.verbindung() as conn:
+            db.setze_einstellung(conn, "mail_passwort", "Grüße§")
+        self.einloggen()
+        with mock.patch.object(FakeSMTP, "login", login):
+            status, _, body = self.anfrage("POST", "/api/einstellungen/mail/test", json={})
+        self.assertEqual(status, 502, body)
+        self.assertIn("Umlaute", body["fehler"])
+
+    def test_unerwarteter_fehler_setzt_warnung(self):
+        self.vertrag(5)
+        def kaputt(self, msg):
+            raise RuntimeError("unerwartet")
+        with mock.patch.object(FakeSMTP, "send_message", kaputt):
+            self.assertEqual(self.lauf(), 0)
+        with db.verbindung() as conn:
+            self.assertTrue(db.einstellung(conn, "mail_letzter_fehler"))
+
     def test_hilfsvertrag_hat_richtige_frist(self):
         self.vertrag(22)
         self.einloggen()

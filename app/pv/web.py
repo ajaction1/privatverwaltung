@@ -84,6 +84,7 @@ def _auth_route(a):
 class Handler(BaseHTTPRequestHandler):
     server_version = "privatverwaltung"
     sys_version = ""
+    timeout = 60  # langsame oder hängende Verbindungen nicht ewig offen halten
 
     def log_message(self, fmt, *args):
         if not PROTOKOLL:
@@ -127,6 +128,13 @@ class Handler(BaseHTTPRequestHandler):
             raise ApiFehler(400, "Ungültige Anfrage.")
         if laenge > MAX_UPLOAD + 1024:
             self.close_connection = True
+            if laenge <= 3 * MAX_UPLOAD:  # Rest lesen und verwerfen, damit der Browser die Meldung bekommt
+                rest = laenge
+                while rest > 0:
+                    stueck = self.rfile.read(min(rest, 1024 * 1024))
+                    if not stueck:
+                        break
+                    rest -= len(stueck)
             raise ApiFehler(413, f"Datei zu groß (max. {MAX_UPLOAD // 1024 // 1024} MB).")
         return laenge
 

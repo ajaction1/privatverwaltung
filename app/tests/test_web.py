@@ -1,3 +1,4 @@
+import json
 import unittest
 
 from tests.hilfen import ServerTest
@@ -78,12 +79,31 @@ class WebTest(ServerTest):
                                        header={"Content-Type": "application/json"})
         self.assertEqual(status, 400)
 
+    def test_zu_grosser_body_mit_daten_413(self):
+        self.einloggen()
+        import http.client
+        c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=30)
+        c.putrequest("POST", "/api/uploads")
+        groesse = 26 * 1024 * 1024
+        c.putheader("Content-Length", str(groesse))
+        c.putheader("X-PV", "1")
+        c.putheader("X-Dateiname", "gross.pdf")
+        c.putheader("Cookie", "sid=" + self.cookie)
+        c.endheaders()
+        block = b"%PDF" + b"0" * (1024 * 1024 - 4)
+        for _ in range(26):
+            c.send(block)
+        r = c.getresponse()
+        self.assertEqual(r.status, 413)
+        self.assertIn("25 MB", json.loads(r.read())["fehler"])
+        c.close()
+
     def test_zu_grosser_body_413(self):
         self.einloggen()
         import http.client
         c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
         c.putrequest("POST", "/api/uploads")
-        c.putheader("Content-Length", str(26 * 1024 * 1024))
+        c.putheader("Content-Length", str(100 * 1024 * 1024))  # riesig: sofort ablehnen, nicht lesen
         c.putheader("X-PV", "1")
         c.putheader("Cookie", "sid=" + self.cookie)
         c.endheaders()

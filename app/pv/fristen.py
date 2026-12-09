@@ -103,3 +103,8 @@ def fristinfo(v, heute):
         # direkt zur passenden Periode springen statt jahrzehntelang zu zählen
         rest_monate = (heute.year - bis.year) * 12 + (heute.month - bis.month)
         k += max(1, rest_monate // v.verlaengerung_monate)
+
+
+def heute():
+    """Heutiges Datum (zentral, damit Tests es festlegen können)."""
+    return date.today()

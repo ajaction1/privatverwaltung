@@ -25,11 +25,14 @@ class ServerTest(DatenTest):
         import threading
         from pv import auth, web
         web.PROTOKOLL = False
+        alt = auth.PBKDF2_ITERATIONEN
+        auth.PBKDF2_ITERATIONEN = 1000  # Tests beschleunigen; die echte Zahl prüft test_auth
+        self.addCleanup(setattr, auth, "PBKDF2_ITERATIONEN", alt)
         auth.fehlversuche_zuruecksetzen()
         auth.passwort_setzen(self.PASSWORT)
         self.server = web.server_starten("127.0.0.1", 0)
         self.port = self.server.server_address[1]
-        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        threading.Thread(target=self.server.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True).start()
         self.cookie = None
 
     def tearDown(self):

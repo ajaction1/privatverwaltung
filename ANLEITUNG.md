@@ -4,7 +4,7 @@ Die App läuft auf dem ServerPi (192.168.1.110), Port 8090. Deine Daten liegen a
 verschlüsselten Platte unter `/srv/privat`. Nur du kennst die Passphrase und das Sicherungs-Passwort.
 
 - Zu Hause: http://192.168.1.110:8090
-- Unterwegs (WireGuard-App eingeschaltet): http://10.88.0.2:8090 (Tunnel-Adresse des Pi)
+- Unterwegs: **vorerst nicht** – die App ist bewusst nur im Heimnetz erreichbar (siehe „Später: Zugriff unterwegs“).
 
 Alle Befehle mit `ssh` gibst du in PowerShell auf dem PC ein.
 
@@ -33,7 +33,7 @@ Gib Claude die Ausgabe.
    ```powershell
    ssh -t ajaction1@192.168.1.110 "sudo bash ~/privat-update/server/privat-installieren.sh"
    ```
-5. **Firewall** (Port 8090 aus dem Heimnetz und für deine VPN-Geräte):
+5. **Firewall** (Port 8090 nur aus dem Heimnetz):
    ```powershell
    ssh -t ajaction1@192.168.1.110 "sudo bash ~/pi-firewall.sh"
    ```
@@ -45,17 +45,6 @@ Gib Claude die Ausgabe.
    ```powershell
    ssh -t ajaction1@192.168.1.110 "sudo bash ~/privat-update/server/privat-sicherung-einrichten.sh"
    ```
-7. **Handy und Laptop für unterwegs**: zuerst auf dem VPS (als root) je Gerät, dann einmal auf dem Pi.
-   ```
-   bash vps-geraete.sh handy 10.88.0.10
-   bash vps-geraete.sh laptop 10.88.0.11
-   ```
-   ```powershell
-   ssh -t ajaction1@192.168.1.110 "sudo bash ~/privat-update/server/pi-wg-geraete.sh 10.88.0.10 10.88.0.11"
-   ```
-   Den QR-Code scannst du mit der WireGuard-App auf dem Handy. Beim Laptop fügst du den Inhalt von
-   `/root/wg-laptop.conf` (auf dem VPS) in die WireGuard-App ein.
-
 ## Nach jedem Neustart des Pi
 
 Die private Platte bleibt gesperrt, bis du sie entsperrst. `hdd-entsperren` erinnert dich daran.
@@ -112,11 +101,14 @@ Startet die neue Version nicht, stellt das Skript die alte automatisch wieder he
 brauchst du das Sicherungs-Passwort, das du aufgeschrieben hast. Den Schlüssel für den VPS-Zugang legt
 Claude dann neu an.
 
-## Neues Gerät für unterwegs
+## Später: Zugriff unterwegs (vorerst nicht eingerichtet)
 
-Auf dem VPS mit der nächsten freien Adresse, zum Beispiel `bash vps-geraete.sh tablet 10.88.0.12`. Danach
-auf dem Pi `pi-wg-geraete.sh` mit **allen** Geräteadressen ausführen. Zusätzlich muss die neue Adresse in
-`pi-firewall.sh` in die Liste `vpn_geraete`, danach führst du `sudo bash ~/pi-firewall.sh` aus.
+Die Skripte dafür liegen schon bereit (`server/vps-geraete.sh`, `server/pi-wg-geraete.sh`). Für den Zugriff
+unterwegs kommen zwei Teile dazu:
+- in `pi-firewall.sh` die Regel für die VPN-Geräte (Port 8090 über `wg0`), die bewusst herausgenommen ist;
+- auf dem VPS je Gerät ein WireGuard-Zugang (QR-Code fürs Handy), der nur den Pi auf Port 8090 erreicht.
+
+Dafür einfach Claude Bescheid geben.
 
 ## Was nur du weißt
 

@@ -155,6 +155,11 @@ class MailTest(ServerTest):
             w = mail.warnungen(conn, date(2026, 12, 9), datetime.now().timestamp())
         self.assertTrue(any("nicht eingerichtet" in x for x in w), w)
 
+    def test_noch_nie_geprueft_eigener_text(self):
+        with db.verbindung() as conn:
+            w = mail.warnungen(conn, date(2026, 12, 9), datetime.now().timestamp())
+        self.assertIn("Die Kündigungsfristen wurden noch nicht geprüft (erste Prüfung kurz nach dem Start).", w)
+
     def test_letzte_pruefung_gesetzt(self):
         self.lauf()
         with db.verbindung() as conn:

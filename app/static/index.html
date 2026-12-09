@@ -4,8 +4,28 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Private Verwaltung</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<meta name="theme-color" content="#0f5c55">
+<meta name="apple-mobile-web-app-title" content="Privat">
+<meta name="mobile-web-app-capable" content="yes">
 </head>
 <body>
-<p>Private Verwaltung</p>
+<header class="kopf" id="kopf" hidden>
+  <a class="marke" href="#/start">Private Verwaltung</a>
+  <nav class="navi" id="navi" aria-label="Hauptmenü">
+    <a href="#/start" data-seite="start">Start</a>
+    <a href="#/vertraege" data-seite="vertraege">Verträge</a>
+    <a href="#/dokumente" data-seite="dokumente">Dokumente</a>
+    <a href="#/abrechnungen" data-seite="abrechnungen">Abrechnungen</a>
+    <a href="#/finanzen" data-seite="finanzen">Finanzen</a>
+    <a href="#/einstellungen" data-seite="einstellungen">Einstellungen</a>
+  </nav>
+</header>
+<main id="inhalt" class="inhalt" aria-live="polite"></main>
+<div id="meldung" class="meldung" role="status" hidden></div>
+<script src="/app.js"></script>
 </body>
 </html>

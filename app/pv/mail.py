@@ -143,7 +143,9 @@ def warnungen(conn, heute, jetzt):
         w.append("Der Mailversand ist nicht eingerichtet – Erinnerungen an Kündigungsfristen werden nicht verschickt. "
                  "Bitte unter Einstellungen eintragen.")
     pruefung = _zeitstempel(db.einstellung(conn, "fristen_letzte_pruefung"))
-    if pruefung is None or jetzt - pruefung > 26 * 3600:
+    if pruefung is None:
+        w.append("Die Kündigungsfristen wurden noch nicht geprüft (erste Prüfung kurz nach dem Start).")
+    elif jetzt - pruefung > 26 * 3600:
         w.append("Die Kündigungsfristen wurden seit über 26 Stunden nicht geprüft.")
     try:
         with open(db.pfad("status", "sicherung.json"), encoding="utf-8") as f:

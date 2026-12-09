@@ -1,0 +1,11 @@
+[Unit]
+Description=Sicherung der Privaten Verwaltung (lokal und auf den VPS)
+ConditionPathIsMountPoint=/srv/privat
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /usr/local/sbin/privat-sicherung
+Nice=10
+IOSchedulingClass=idle

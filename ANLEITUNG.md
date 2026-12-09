@@ -37,8 +37,21 @@ Gib Claude die Ausgabe.
    ```powershell
    ssh -t ajaction1@192.168.1.110 "sudo bash ~/pi-firewall.sh"
    ```
-   Danach http://192.168.1.110:8090 öffnen und anmelden. Unter **Einstellungen** trägst du die Mailadresse
-   deiner Domain ein und schickst eine Test-Mail.
+   Danach http://192.168.1.110:8090 öffnen und anmelden. Unter **Einstellungen → Mailversand** trägst du
+   das GMX-Postfach für die Erinnerungen ein und schickst eine Test-Mail:
+
+   | Feld | Eintrag |
+   |---|---|
+   | SMTP-Server | `mail.gmx.net` (nicht `smtp.gmx.net`) |
+   | Port | 587 (STARTTLS) |
+   | Benutzer | die GMX-Adresse, vollständig |
+   | Passwort | Passwort des GMX-Postfachs (bei Zwei-Faktor-Anmeldung: anwendungsspezifisches Passwort) |
+   | Absender | dieselbe GMX-Adresse |
+   | Empfänger | die Adresse, an die die Erinnerungen gehen sollen |
+
+   Im GMX-Postfach muss unter **Einstellungen → POP3 & IMAP** „POP3 und IMAP Zugriff erlauben“
+   eingeschaltet sein, sonst lehnt GMX die Anmeldung ab („Authentication credentials invalid“).
+   Die Test-Mail landet beim ersten Mal womöglich im Spam-Ordner.
 6. **Sicherung**. Das Skript auf dem Pi sagt dir, wann du auf dem VPS `vps-sicherungsziel.sh` ausführen
    sollst. Kopiere das Skript vorher auf den VPS. Am Ende zeigt es das **Sicherungs-Passwort** einmal groß an:
    Schreib es offline auf, ebenfalls **nicht** beim Verein.

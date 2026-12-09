@@ -23,5 +23,13 @@ abschnitt "Dienste";       systemctl list-units --type=service --state=running -
 abschnitt "Timer";         systemctl list-timers --no-pager | head -30
 abschnitt "Ports";         ss -tulpn
 abschnitt "restic";        apt-cache policy restic | head -3
+abschnitt "Was sichert der Verein? (nur lesen)"
+for u in mv-sicherung.service mv-offsite.service; do
+  systemctl cat "$u" 2>/dev/null | grep -E '^(ExecStart|ReadWritePaths|ReadOnlyPaths)='
+  for skript in $(systemctl cat "$u" 2>/dev/null | sed -n 's/^ExecStart=[-@+!]*//p' | grep -oE '/[^ ]+'); do
+    [ -f "$skript" ] && file -b "$skript" | grep -q text && {
+      echo "--- $skript (Pfade)"; grep -nE '(/srv|/home|/opt|/root|rsync|restic|tar |borg)' "$skript"         | grep -viE 'passw|token|key=|secret' | head -30; }
+  done
+done
 abschnitt "hdd-entsperren"; ls -l /usr/local/sbin/hdd-entsperren 2>/dev/null
 abschnitt "Fertig"

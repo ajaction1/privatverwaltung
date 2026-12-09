@@ -1,0 +1,15 @@
+#!/bin/bash
+# Private Verwaltung nach einem Neustart entsperren und starten.
+# Aufruf vom PC:  ssh -t ajaction1@192.168.1.110 "sudo privat-entsperren"
+set -e
+[ "$(id -u)" -eq 0 ] || { echo "Bitte mit sudo ausführen."; exit 1; }
+UUID=$(cat /etc/privat-platte.uuid)
+if [ ! -e /dev/mapper/privat ]; then
+  cryptsetup open --tries 3 "/dev/disk/by-uuid/$UUID" privat
+fi
+mountpoint -q /srv/privat || mount /srv/privat
+systemctl reset-failed privatverwaltung 2>/dev/null || true
+systemctl start privatverwaltung
+systemctl start privat-sicherung.timer 2>/dev/null || true
+sleep 2
+echo "Private Verwaltung entsperrt. App: $(systemctl is-active privatverwaltung)"

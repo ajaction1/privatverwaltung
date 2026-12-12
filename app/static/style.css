@@ -329,7 +329,18 @@ label { display: block; font-size: .8rem; color: var(--leise); margin: 0 0 4px 4
 /* Anmeldung: Karte im Himmel */
 .login { max-width: 400px; margin: 14vh auto 0; padding: 26px; border-radius: var(--r-xl); background: var(--karte); }
 .login h1 { margin-top: 0; text-align: center; }
-.login-logo { display: block; width: 72px; height: 72px; margin: 0 auto 10px; border-radius: 16px; }
+/* Anmeldung: dunkle Karte passend zum Logo mit Name (hell und dunkel gleich) */
+.karte.login {
+  padding: 0 0 24px; overflow: hidden; background: #0b0c10; border-color: #1f2029;
+  box-shadow: 0 12px 40px rgba(11, 12, 16, .28); color: #e8e9ec;
+}
+.login > :not(.login-banner) { margin-left: 24px; margin-right: 24px; }
+.login .login-banner { margin: 0 0 6px; line-height: 0; }
+.login-banner img { display: block; width: 100%; height: auto; }
+.login label, .login .feld label { color: #9aa0a8; }
+.login input:not([type=checkbox]):not([type=radio]), .login .feld input:not([type=checkbox]):not([type=radio]) { background: #14151c; border-color: #2a2c36; color: #fff; }
+.login .feld input:focus, .login input:focus { border-color: #22d3ee; box-shadow: 0 0 0 3px rgba(34, 211, 238, .25); }
+.login button { background: #fff; color: #0b0c10; }
 
 .ablage { display: flex; flex-wrap: wrap; gap: 8px; }
 .versteckt { display: none !important; }

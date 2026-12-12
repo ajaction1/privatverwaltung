@@ -161,8 +161,8 @@ function zeigeLogin() {
       await api("POST", "/api/auth/anmelden", { passwort: pw.value });
       await start();
     }, knopf);
-  } }, el("img", { class: "login-logo", src: "/icon-192.png", alt: "", width: 72, height: 72 }),
-    el("h1", {}, "AJ Privat"), feld("Passwort", pw), knopf);
+  } }, el("h1", { class: "login-banner" }, el("img", { src: "/logo-name.png", alt: "AJ Privat", width: 900, height: 300 })),
+    feld("Passwort", pw), knopf);
   inhalt.replaceChildren(form);
   pw.focus();
 }

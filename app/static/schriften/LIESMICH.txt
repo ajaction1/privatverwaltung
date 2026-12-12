@@ -1,0 +1,6 @@
+Schriften für die Private Verwaltung (lokal eingebunden, kein Abruf aus dem Internet)
+
+- DM Sans (variabel, Latin) – SIL Open Font License 1.1, siehe LIZENZ-dm-sans.txt
+- Montserrat (variabel, Latin) – SIL Open Font License 1.1, siehe LIZENZ-montserrat.txt
+
+Quelle: npm-Pakete @fontsource-variable/dm-sans und @fontsource-variable/montserrat, Version 5.3.1.

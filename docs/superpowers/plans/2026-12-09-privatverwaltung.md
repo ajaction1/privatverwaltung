@@ -397,6 +397,8 @@ Vorgaben:
 
 ### Task 13: Zugriff unterwegs (WireGuard über den VPS)
 
+> **Zurückgestellt (Besitzer, 09.12.2026):** vorerst nur Heimnetz. Skripte bleiben im Repo, werden aber nicht ausgeführt; die `wg0`-Regel für Port 8090 ist aus `pi-firewall.sh` wieder entfernt. Die Sicherung auf den VPS (Task 14) bleibt.
+
 **Files:** Create `server/vps-geraete.sh`. Modify die Pi-WireGuard-Konfiguration per Skriptabschnitt in `server/privat-installieren.sh` oder in einem eigenen `server/pi-wg-geraete.sh`, je nachdem, was Task 11 zeigt.
 
 Vorgaben:

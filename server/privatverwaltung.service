@@ -1,0 +1,30 @@
+[Unit]
+Description=Private Verwaltung (Verträge, Dokumente, Abrechnungen)
+After=network-online.target
+Wants=network-online.target
+RequiresMountsFor=/srv/privat
+ConditionPathIsMountPoint=/srv/privat
+
+[Service]
+User=privatv
+Group=privatv
+WorkingDirectory=/opt/privatverwaltung
+ExecStart=/usr/bin/python3 /opt/privatverwaltung/app.py --host 0.0.0.0 --port 8090 --daten /srv/privat/daten
+Restart=on-failure
+RestartSec=5
+Environment=PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/srv/privat/daten
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target

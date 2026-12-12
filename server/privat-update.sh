@@ -1,13 +1,14 @@
 #!/bin/bash
-# Update der Privaten Verwaltung – ausführen mit:  sudo bash ~/privat-update/server/privat-update.sh
-# Vorher vom PC kopieren:  scp -r privatverwaltung/app ajaction1@192.168.1.110:~/privat-update/
+# Update der Privaten Verwaltung im Container „privat“:
+#   scp -r privatverwaltung/app privatverwaltung/server root@192.168.1.54:/root/privat-update/
+#   ssh root@192.168.1.54 "bash /root/privat-update/server/privat-update.sh"
 true
 set -eo pipefail
-[ "$(id -u)" -eq 0 ] || { echo "Bitte mit sudo ausführen."; exit 1; }
-src=/home/ajaction1/privat-update/app
+[ "$(id -u)" -eq 0 ] || { echo "Bitte als root ausführen."; exit 1; }
+src=/root/privat-update/app
 dst=/opt/privatverwaltung
 ts=$(date +%Y%m%d-%H%M%S)
-mountpoint -q /srv/privat || { echo "ABBRUCH: Private Platte ist gesperrt – erst  sudo privat-entsperren"; exit 1; }
+mountpoint -q /srv/privat || { echo "ABBRUCH: /srv/privat ist nicht eingehängt."; exit 1; }
 python3 -c 'import ast, sys
 for f in sys.argv[1:]:
     ast.parse(open(f, encoding="utf-8").read(), f)' "$src"/app.py "$src"/pv/*.py

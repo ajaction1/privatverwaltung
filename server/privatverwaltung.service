@@ -26,5 +26,5 @@ ProtectControlGroups=yes
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
 LockPersonality=yes
 
-# Bewusst kein [Install]-Abschnitt: Der Dienst startet erst, wenn die Platte mit
-# „sudo privat-entsperren“ entsperrt wurde.
+[Install]
+WantedBy=multi-user.target

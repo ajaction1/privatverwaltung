@@ -1,6 +1,7 @@
 [Unit]
 Description=Sicherung der Privaten Verwaltung (lokal und auf den VPS)
 ConditionPathIsMountPoint=/srv/privat
+After=wg-quick@wg0.service
 After=network-online.target
 Wants=network-online.target
 

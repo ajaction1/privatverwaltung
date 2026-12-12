@@ -1,9 +1,9 @@
 #!/bin/bash
 # Tägliche Sicherung der Privaten Verwaltung (läuft als root über privat-sicherung.timer).
-# Von Hand:  sudo systemctl start privat-sicherung.service
-# Test der Fehlermeldung:  sudo PRIVAT_EXTERN_REPO=sftp:privatsicherung@10.88.0.254:/repo bash /usr/local/sbin/privat-sicherung
+# Von Hand:  systemctl start privat-sicherung.service
+# Test der Fehlermeldung:  PRIVAT_EXTERN_REPO=sftp:privatsicherung@10.88.0.254:/repo bash /usr/local/sbin/privat-sicherung
 set -uo pipefail
-[ "$(id -u)" -eq 0 ] || { echo "Bitte mit sudo ausführen."; exit 1; }
+[ "$(id -u)" -eq 0 ] || { echo "Bitte als root ausführen."; exit 1; }
 
 DATEN=/srv/privat/daten
 G=/srv/privat/geheim
@@ -13,7 +13,7 @@ STATUS=$DATEN/status/sicherung.json
 SCHNAPPSCHUSS=$DATEN/schnappschuss.db
 export RESTIC_PASSWORD_FILE=$G/restic-passwort
 
-mountpoint -q /srv/privat || { echo "Private Platte ist gesperrt – keine Sicherung."; exit 1; }
+mountpoint -q /srv/privat || { echo "/srv/privat ist nicht eingehängt – keine Sicherung."; exit 1; }
 
 ziel=${EXTERN_REPO#sftp:}; ziel=${ziel%%:*}   # privatsicherung@10.88.0.1
 SFTP_CMD="ssh -i $G/vps_sicherung -o UserKnownHostsFile=$G/known_hosts -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=30 $ziel -s sftp"

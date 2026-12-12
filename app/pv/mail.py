@@ -97,7 +97,7 @@ def _erinnerungstext(v):
                f"Kündigen bis:     {datum_de(f['kuendigen_bis'])} (noch {f['tage_bis']} Tage)",
                f"Kosten:           {betrag_de(v['monat_cent'])} pro Monat", "",
                "Wer nicht rechtzeitig kündigt, verlängert den Vertrag.",
-               "Ist schon gekündigt? Dann in der Privaten Verwaltung den Status auf „gekündigt“ setzen."]
+               "Ist schon gekündigt? Dann in AJ Privat den Status auf „gekündigt“ setzen."]
     return "\n".join(zeilen)
 
 
@@ -220,7 +220,7 @@ def _mail_speichern(a):
 
 @route("POST", r"/api/einstellungen/mail/test")
 def _mail_test(a):
-    mail_senden("Test der Privaten Verwaltung",
+    mail_senden("Test von AJ Privat",
                 "Diese Test-Mail zeigt: Erinnerungen an Kündigungsfristen kommen an.")
     with db.verbindung() as conn:
         db.setze_einstellung(conn, "mail_letzter_fehler", None)

@@ -81,7 +81,7 @@ class WebTest(ServerTest):
 
     def test_schrift_als_woff2(self):
         import http.client
-        for name in ("dm-sans.woff2", "montserrat.woff2"):
+        for name in ("inter.woff2",):
             c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
             c.request("GET", "/schriften/" + name)
             r = c.getresponse()

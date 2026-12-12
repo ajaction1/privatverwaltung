@@ -1,6 +1,6 @@
 Schriften für die Private Verwaltung (lokal eingebunden, kein Abruf aus dem Internet)
 
-- DM Sans (variabel, Latin) – SIL Open Font License 1.1, siehe LIZENZ-dm-sans.txt
-- Montserrat (variabel, Latin) – SIL Open Font License 1.1, siehe LIZENZ-montserrat.txt
+- Inter (variabel, Latin) – SIL Open Font License 1.1, siehe LIZENZ-inter.txt
 
-Quelle: npm-Pakete @fontsource-variable/dm-sans und @fontsource-variable/montserrat, Version 5.3.1.
+Quelle: npm-Paket @fontsource-variable/inter, Version 5.3.2 (Datei inter-latin-wght-normal.woff2).
+Bis Dezember 2026 nutzte die App DM Sans und Montserrat; beide liegen noch in der Git-Historie.

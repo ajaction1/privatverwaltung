@@ -151,8 +151,10 @@ h3 { font-weight: 600; font-size: .93rem; margin: 14px 0 6px; }
 }
 .marke {
   color: var(--marke); font-family: var(--schrift-titel); font-weight: 600; font-size: .98rem; letter-spacing: -.01em;
-  text-decoration: none; white-space: nowrap;
+  text-decoration: none; white-space: nowrap; display: inline-flex; align-items: center; gap: 8px;
 }
+/* Platz für das eigene Logo vor dem Schriftzug (<img> in .marke) */
+.marke img { width: 24px; height: 24px; border-radius: 6px; flex: 0 0 auto; }
 .navi { display: flex; gap: 4px; overflow-x: auto; max-width: 100%; scrollbar-width: none; }
 .navi::-webkit-scrollbar { display: none; }
 .navi a {

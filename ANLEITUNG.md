@@ -5,7 +5,7 @@ Die App läuft auf dem Proxmox-Server „aj-hub-server“ im eigenen Container *
 verschlüsselten ZFS-Speicher des Servers (wie die Nextcloud): ausgebaute SSDs allein sind wertlos, nach
 einem Neustart entsperrt der TPM-Chip alles automatisch.
 
-- Zu Hause: http://192.168.1.54:8090
+- Zu Hause: https://privat.ajaction.cloud (als App installierbar), notfalls http://192.168.1.54:8090
 - Unterwegs: **vorerst nicht** – die Proxmox-Firewall lässt Port 8090 nur aus dem Heimnetz (192.168.1.x) durch.
 
 Alle Befehle mit `ssh` oder `scp` gibst du in PowerShell auf dem PC ein, im Ordner
@@ -125,3 +125,19 @@ Port 8090) und eine Freigabe im Tunnel des Containers. Einfach Claude Bescheid g
 | Notfall-Schlüssel des Servers (ZFS) | Speicher entsperren, falls der TPM-Chip streikt | der verschlüsselte Speicher nicht mehr auf |
 
 Diese Passwörter gehören **nicht** zum Verein, auch nicht in dessen Notfallunterlagen.
+
+## https im Heimnetz
+
+`privat.ajaction.cloud` hat bei IONOS einen A-Eintrag auf 192.168.1.54. Die Adresse funktioniert deshalb
+nur im Heimnetz, aus dem Internet ist nichts erreichbar. Im Container läuft Caddy (Dienst `caddy`) vor der
+App und holt das Zertifikat über die IONOS-DNS-API. Der API-Schlüssel liegt nur in `/etc/caddy/ionos.env`.
+
+Einrichten bzw. erneut einrichten, im Container:
+```bash
+cd /root/privat-update && git pull && bash server/privat-https.sh
+```
+Auf dem Proxmox-Host gehört in `/etc/pve/firewall/104.fw` unter `[RULES]` diese Zeile:
+```
+IN ACCEPT -source +heimnetz -p tcp -dport 443 -log nolog # https (Caddy, privat.ajaction.cloud)
+```
+Neuen API-Schlüssel eintragen: `rm /etc/caddy/ionos.env` und das Skript noch einmal starten.

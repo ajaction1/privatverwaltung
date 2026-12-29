@@ -46,6 +46,7 @@ policy_out: ACCEPT
 
 IN SSH(ACCEPT) -source +heimnetz -log nolog # SSH nur aus dem Heimnetz
 IN ACCEPT -source +heimnetz -p tcp -dport 8090 -log nolog # Private Verwaltung
+IN ACCEPT -source +heimnetz -p tcp -dport 443 -log nolog # https (Caddy, privat.ajaction.cloud)
 IN Ping(ACCEPT) -source +heimnetz -log nolog
 EOT
 

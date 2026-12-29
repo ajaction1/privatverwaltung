@@ -11,6 +11,8 @@ set -eo pipefail
 [ "$(id -u)" -eq 0 ] || { echo "Bitte als root ausführen."; exit 1; }
 DOMAIN=${DOMAIN:-privat.ajaction.cloud}
 
+command -v curl >/dev/null || { echo "== curl installieren"; apt-get update -qq && apt-get install -y -qq curl ca-certificates >/dev/null; }
+
 echo "== Caddy mit IONOS-DNS-Modul holen"
 tmp=$(mktemp)
 curl -fsSL "https://caddyserver.com/api/download?os=linux&arch=amd64&p=github.com%2Fcaddy-dns%2Fionos" -o "$tmp"

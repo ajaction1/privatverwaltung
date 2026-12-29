@@ -1,7 +1,7 @@
 #!/bin/bash
 # Update der Privaten Verwaltung im Container „privat“:
-#   scp -r privatverwaltung/app privatverwaltung/server root@192.168.1.54:/root/privat-update/
-#   ssh root@192.168.1.54 "bash /root/privat-update/server/privat-update.sh"
+#   cd /root/privat-update && git pull && bash server/privat-update.sh
+# (/root/privat-update ist ein Git-Ordner, siehe ANLEITUNG.md „Update einspielen“)
 true
 set -eo pipefail
 [ "$(id -u)" -eq 0 ] || { echo "Bitte als root ausführen."; exit 1; }

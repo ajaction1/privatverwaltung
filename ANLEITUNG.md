@@ -62,11 +62,14 @@ Tunnel starten von selbst. Eine verpasste Sicherung holt der Timer nach.
 
 ## Update einspielen
 
+`/root/privat-update` im Container ist ein Git-Ordner (Lese-Schlüssel `~/.ssh/github_privat`,
+bei GitHub als Deploy Key `privat-lxc` eingetragen). Ein Update holt den neuesten Stand von `main`:
 ```powershell
-scp -r privatverwaltung/app privatverwaltung/server root@192.168.1.54:/root/privat-update/
+ssh root@192.168.1.54 "cd /root/privat-update && git pull && bash server/privat-update.sh"
 ```
-```powershell
-ssh root@192.168.1.54 "bash /root/privat-update/server/privat-update.sh"
+Oder direkt im Container (Proxmox: `pct enter 104`):
+```bash
+cd /root/privat-update && git pull && bash server/privat-update.sh
 ```
 Startet die neue Version nicht, stellt das Skript die alte automatisch wieder her.
 
